@@ -1,0 +1,31 @@
+{
+  "name": "green-grassland-royale",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "青青草原堡垒大乱斗 — High-freedom 3D Fortnite-style shooter & sandbox set in Pleasant Goat & Big Big Wolf's Green Green Grassland (Three.js + TypeScript, 10-window parallel Codex architecture).",
+  "scripts": {
+    "dev": "vite --port 5173",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check:ownership": "node scripts/check-ownership.mjs",
+    "verify:window": "node scripts/verify-window.mjs",
+    "worktree:setup": "node scripts/setup-worktrees.mjs",
+    "worktree:status": "node scripts/worktree-status.mjs",
+    "worktree:merge": "node scripts/merge-all.mjs",
+    "worktree:clean": "node scripts/clean-worktrees.mjs"
+  },
+  "dependencies": {
+    "three": "^0.174.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.174.0",
+    "jsdom": "^26.0.0",
+    "typescript": "^5.7.3",
+    "vite": "^6.2.0",
+    "vitest": "^3.0.8"
+  }
+}
