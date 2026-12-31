@@ -1,6 +1,8 @@
 import {
   CHARACTER_BY_ID,
+  GOAT_VILLAGE_SITES,
   POI_BY_ID,
+  WOLF_CASTLE_SITES,
   sampleTerrainHeight,
   type CombatantState,
   type IWorldContext,
@@ -119,10 +121,17 @@ export class SandboxDirector {
           });
           return;
         }
+        // Use open sunlit courtyards for enclosed architectural POIs so player never lands inside walls
+        const landing =
+          poi.id === 'wolf_castle'
+            ? { x: WOLF_CASTLE_SITES.courtyard.x, z: WOLF_CASTLE_SITES.courtyard.z }
+            : poi.id === 'goat_village'
+              ? { x: GOAT_VILLAGE_SITES.centralPlaza.x, z: GOAT_VILLAGE_SITES.centralPlaza.z + 12 }
+              : { x: poi.center.x, z: poi.center.z };
         const dest: Vec3 = {
-          x: poi.center.x,
-          y: sampleTerrainHeight(poi.center.x, poi.center.z) + 1.0,
-          z: poi.center.z,
+          x: landing.x,
+          y: sampleTerrainHeight(landing.x, landing.z) + 1.0,
+          z: landing.z,
         };
         ctx.services.player?.teleport(dest);
         if (player) {

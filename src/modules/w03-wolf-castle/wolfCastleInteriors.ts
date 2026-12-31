@@ -42,7 +42,14 @@ function buildWolfHeadMainKeep(b: W03BuildContext, group: THREE.Group, mats: W03
   const roofY = WOLF_CASTLE_SITES.rooftopCannon.y; // 40 (exact 18m tall keep)
   const keepH = roofY - ky; // 18
 
-  // 1. Level 1 Floor slab
+  // 1. Level 1 Floor slab + warm interior gothic torchlight so Great Hall & Armory are vivid inside
+  const hallLight = new THREE.PointLight(0xff9234, 48, 36, 1.3);
+  hallLight.position.set(kx, ky + 6.5, kz);
+  group.add(hallLight);
+  const armoryLight = new THREE.PointLight(0xfbbf24, 34, 30, 1.3);
+  armoryLight.position.set(kx, lvl2Y + 6.0, kz);
+  group.add(armoryLight);
+
   addBox(b, group, {
     id: 'w03-keep-floor-l1',
     x: kx,

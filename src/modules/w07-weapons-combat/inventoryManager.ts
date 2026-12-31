@@ -74,7 +74,7 @@ export class InventoryManager {
     return slot;
   }
 
-  ensureInventory(combatant: CombatantState): CombatantInventory {
+  ensureInventory(combatant: CombatantState, syncActiveWeapon = true): CombatantInventory {
     let inv = this.inventories.get(combatant.id);
     if (!inv) {
       const slots: Array<InventorySlot | null> = [
@@ -112,8 +112,8 @@ export class InventoryManager {
       };
       this.inventories.set(combatant.id, inv);
       this.syncCombatant(combatant, inv);
-    } else {
-      // Keep synced if external code mutated combatant.activeWeaponId directly
+    } else if (syncActiveWeapon && combatant.activeWeaponId) {
+      // Keep synced if external code mutated combatant.activeWeaponId directly (without mutual recursion)
       const current = inv.slots[inv.activeSlot];
       if (!current || current.weaponId !== combatant.activeWeaponId) {
         const idx = inv.slots.findIndex((s) => s?.weaponId === combatant.activeWeaponId);
@@ -198,7 +198,7 @@ export class InventoryManager {
     rarity?: WeaponRarity,
     equipNow = true,
   ): InventorySlot {
-    const inv = this.ensureInventory(combatant);
+    const inv = this.ensureInventory(combatant, false);
     const def = getWeaponDefById(weaponId);
     const meta = getWeaponMeta(weaponId);
     const effectiveRarity = rarity ?? def.rarity;

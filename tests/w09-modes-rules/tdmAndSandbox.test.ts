@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { POI_BY_ID, sampleTerrainHeight } from '@contracts/index';
+import { WOLF_CASTLE_SITES, sampleTerrainHeight } from '@contracts/index';
 import {
   MAX_GRAVITY_SCALE,
   MIN_GRAVITY_SCALE,
@@ -205,7 +205,7 @@ describe('W09 TDM (羊族 vs 狼族) & Creative Sandbox Director', () => {
       type: 'teleport_poi',
       poiId: 'wolf_castle',
     });
-    const wc = POI_BY_ID.wolf_castle.center;
+    const wc = WOLF_CASTLE_SITES.courtyard;
     expect(player.position.x).toBeCloseTo(wc.x, 3);
     expect(player.position.z).toBeCloseTo(wc.z, 3);
     expect(player.position.y).toBeCloseTo(sampleTerrainHeight(wc.x, wc.z) + 1.0, 3);

@@ -105,7 +105,7 @@ export const W10_STYLES_CSS = `
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  z-index: 25;
+  z-index: 60;
 }
 
 .w10-tdm-bar {
@@ -210,6 +210,8 @@ export const W10_STYLES_CSS = `
   border: 2px solid rgba(255, 255, 255, 0.28);
   background: #0f172a;
   box-shadow: 0 8px 26px rgba(0, 0, 0, 0.48);
+  pointer-events: auto;
+  cursor: pointer;
 }
 
 .w10-minimap-canvas {

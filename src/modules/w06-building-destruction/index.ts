@@ -432,6 +432,7 @@ export function createW06BuildingDestructionModule(): IGameModule {
       // Listen to Sandbox Creative commands (prefabs & blueprint export/import)
       unsubs.push(
         ctx.events.on('sandbox:command', (cmd) => {
+          if (ctx.services.modes) return;
           const playerId = ctx.services.player?.getPlayerId() ?? 'player-local';
           const player = ctx.combatants.get(playerId);
           const origin: Vec3 = player

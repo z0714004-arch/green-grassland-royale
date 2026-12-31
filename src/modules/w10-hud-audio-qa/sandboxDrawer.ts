@@ -440,6 +440,12 @@ export class SandboxDrawerController {
     if (open) {
       safeExitPointerLock();
       this.syncSettingsUi(this.ctx.sandboxSettings);
+    } else if (
+      typeof document !== 'undefined' &&
+      document.activeElement instanceof HTMLElement &&
+      this.drawerEl.contains(document.activeElement)
+    ) {
+      document.activeElement.blur();
     }
   }
 

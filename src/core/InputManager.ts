@@ -89,9 +89,14 @@ export class InputManager implements IInputManager {
   requestPointerLock(): void {
     if (this.canvas.requestPointerLock) {
       try {
-        this.canvas.requestPointerLock();
+        const maybePromise = this.canvas.requestPointerLock() as unknown as Promise<void> | undefined;
+        if (maybePromise && typeof maybePromise.catch === 'function') {
+          void maybePromise.catch(() => {
+            // Ignore browser pointer lock rejection (e.g. embedded frame or missing gesture)
+          });
+        }
       } catch {
-        // Ignore browser pointer lock rejection when not triggered by user gesture
+        // Ignore synchronous browser pointer lock rejection
       }
     }
   }

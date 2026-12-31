@@ -442,6 +442,7 @@ export function createW08AIBotsModule(): IGameModule {
 
       unsubscribers.push(
         ctx.events.on('sandbox:command', (cmd) => {
+          if (ctx.services.modes) return;
           if (cmd.type === 'clear_bots') {
             service.clearBots();
           } else if (cmd.type === 'spawn_bot') {

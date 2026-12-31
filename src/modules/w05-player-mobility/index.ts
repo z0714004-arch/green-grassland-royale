@@ -178,6 +178,7 @@ export function createW05PlayerMobilityModule(): IGameModule {
           }
         }),
         ctx.events.on('sandbox:command', (cmd) => {
+          if (ctx.services.modes) return;
           if (!playerState || cmd.type !== 'spawn_vehicle') return;
           const fwdX = -Math.sin(playerState.yaw);
           const fwdZ = -Math.cos(playerState.yaw);

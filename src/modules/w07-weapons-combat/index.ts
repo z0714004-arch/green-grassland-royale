@@ -103,6 +103,7 @@ export function createW07WeaponsCombatModule(): IGameModule {
       // Sandbox Command integration (spawn_weapon from W09/W10)
       unsubscribers.push(
         ctx.events.on('sandbox:command', (cmd) => {
+          if (ctx.services.modes) return;
           if (cmd.type !== 'spawn_weapon') return;
           const playerId = ctx.services.player?.getPlayerId();
           const def = getWeaponDefById(cmd.weaponId);
