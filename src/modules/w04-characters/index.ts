@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import {
   CHARACTER_BY_ID,
   type CharacterAnimState,
@@ -8,101 +7,93 @@ import {
   type IGameModule,
   type IWorldContext,
 } from '@contracts/index';
-import { getStylizedMaterial } from '@core/index';
+import { attachCharacterBackBling, attachFactionGlider } from './accessoriesAndGliders';
+import {
+  ALL_CHARACTER_ANIM_STATES,
+  createCharacterAnimationController,
+  type CharacterAnimationController,
+} from './animationController';
+import { createInstanceMaterialTracker } from './resourcePool';
+import { createCharacterSkeleton } from './rigSkeleton';
+import { buildSheepCharacterModel, isSheepCharacter } from './sheepModels';
+import { buildWolfCharacterModel, isWolfCharacter } from './wolfModels';
+
+export { ALL_CHARACTER_ANIM_STATES };
+
+interface InternalCharacterRig extends ICharacterRigInstance {
+  readonly controller: CharacterAnimationController;
+}
 
 /**
- * WINDOW 04 — Characters, Procedural 3D Models, Rigging & Animations
- * Exclusive write zone: src/modules/w04-characters/**
+ * Constructs a complete, articulated, showcase-grade 3D character rig for any
+ * of the 9 iconic Pleasant Goat & Big Big Wolf characters.
  */
-function createBaselineRig(entityId: string, characterId: CharacterId): ICharacterRigInstance {
+export function createCharacterRig(
+  entityId: string,
+  characterId: CharacterId,
+): InternalCharacterRig {
   const desc = CHARACTER_BY_ID[characterId];
-  const root = new THREE.Group();
-  root.name = `char-${entityId}-${characterId}`;
-  root.scale.setScalar(desc.scale);
-
-  const isWolf = desc.faction === 'wolf';
-  const bodyColor = isWolf ? 0x64748b : 0xf8fafc;
-  const bodyMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.7 });
-  const accentMat = getStylizedMaterial(`w04-accent-${characterId}`, {
-    color: desc.signatureColor,
-    roughness: 0.5,
-  });
-
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.55, 6, 12), bodyMat);
-  torso.position.y = 0.95;
-  torso.castShadow = true;
-  root.add(torso);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.4, 14, 12), bodyMat);
-  head.position.y = 1.68;
-  head.castShadow = true;
-  root.add(head);
-
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.08, 8, 16), accentMat);
-  collar.rotation.x = Math.PI / 2;
-  collar.position.y = 1.32;
-  root.add(collar);
-
-  const rightHandSocket = new THREE.Object3D();
-  rightHandSocket.position.set(0.5, 1.0, 0.32);
-  root.add(rightHandSocket);
-
-  const backSocket = new THREE.Object3D();
-  backSocket.position.set(0, 1.1, -0.45);
-  root.add(backSocket);
-
-  const headSocket = new THREE.Object3D();
-  headSocket.position.set(0, 2.08, 0);
-  root.add(headSocket);
-
-  const glider = new THREE.Mesh(
-    new THREE.BoxGeometry(2.6, 0.12, 1.1),
-    accentMat,
+  const materials = createInstanceMaterialTracker();
+  const skeleton = createCharacterSkeleton(
+    entityId,
+    characterId,
+    desc.faction,
+    desc.scale,
+    materials,
   );
-  glider.position.set(0, 2.55, 0);
-  glider.visible = false;
-  root.add(glider);
 
-  let animState: CharacterAnimState = 'idle';
-  let phase = 0;
-  let flashTimer = 0;
+  if (isSheepCharacter(characterId)) {
+    buildSheepCharacterModel(characterId, skeleton, materials);
+  } else if (isWolfCharacter(characterId)) {
+    buildWolfCharacterModel(characterId, skeleton, materials);
+  }
+
+  const glider = attachFactionGlider(desc.faction, skeleton, materials);
+  attachCharacterBackBling(characterId, skeleton);
+
+  const controller = createCharacterAnimationController(skeleton, glider, materials);
+  let disposed = false;
 
   return {
     id: entityId,
     characterId,
-    root,
-    rightHandSocket,
-    backSocket,
-    headSocket,
-    setAnimState(state: CharacterAnimState) {
-      animState = state;
+    root: skeleton.root,
+    rightHandSocket: skeleton.rightHandSocket,
+    backSocket: skeleton.backSocket,
+    headSocket: skeleton.headSocket,
+    controller,
+    setAnimState(state: CharacterAnimState, speedRatio?: number) {
+      if (disposed) return;
+      controller.setAnimState(state, speedRatio);
     },
     setGliderVisible(visible: boolean) {
-      glider.visible = visible;
+      if (disposed) return;
+      controller.setGliderVisible(visible);
     },
     triggerHitFlash() {
-      flashTimer = 0.14;
+      if (disposed) return;
+      controller.triggerHitFlash();
     },
     update(dt: number) {
-      phase += dt * (animState === 'sprint' ? 12 : animState === 'run' ? 9 : 2.5);
-      const bob = animState === 'run' || animState === 'sprint' ? Math.abs(Math.sin(phase)) * 0.12 : Math.sin(phase) * 0.025;
-      torso.position.y = 0.95 + bob;
-      head.position.y = 1.68 + bob;
-
-      if (flashTimer > 0) {
-        flashTimer = Math.max(0, flashTimer - dt);
-        bodyMat.emissive.setHex(flashTimer > 0 ? 0xff4444 : 0x000000);
-        bodyMat.emissiveIntensity = flashTimer > 0 ? 0.65 : 0;
-      }
+      if (disposed) return;
+      controller.update(dt);
     },
     dispose() {
-      bodyMat.dispose();
+      if (disposed) return;
+      disposed = true;
+      materials.disposeAll();
+      skeleton.root.clear();
     },
   };
 }
 
+/**
+ * WINDOW 04 — 9 Iconic Characters 3D Models, Rigging & Animations
+ * Exclusive write zone: src/modules/w04-characters/**
+ */
 export function createW04CharactersModule(): IGameModule {
-  const rigs = new Map<string, ICharacterRigInstance>();
+  const rigs = new Map<string, InternalCharacterRig>();
+  let unsubDamage: (() => void) | null = null;
 
   return {
     windowId: 'w04',
@@ -111,7 +102,7 @@ export function createW04CharactersModule(): IGameModule {
       const service: ICharacterService = {
         createRig(entityId: string, characterId: CharacterId) {
           this.removeRig(entityId);
-          const rig = createBaselineRig(entityId, characterId);
+          const rig = createCharacterRig(entityId, characterId);
           rigs.set(entityId, rig);
           ctx.scene.add(rig.root);
           return rig;
@@ -129,14 +120,33 @@ export function createW04CharactersModule(): IGameModule {
         },
       };
       ctx.services.characters = service;
+
+      // Automatically flash character rigs when combat damage lands
+      unsubDamage = ctx.events.on('combat:damage', (payload) => {
+        const victimRig = rigs.get(payload.targetId);
+        if (victimRig) {
+          victimRig.triggerHitFlash();
+        }
+      });
     },
-    update(_ctx: IWorldContext, dt: number) {
-      for (const rig of rigs.values()) {
+    update(ctx: IWorldContext, dt: number) {
+      for (const [entityId, rig] of rigs) {
+        const combatant = ctx.combatants.get(entityId);
+        if (combatant) {
+          const hpRatio = combatant.maxHp > 0 ? combatant.hp / combatant.maxHp : 1;
+          const shieldRatio = combatant.maxShield > 0 ? combatant.shield / combatant.maxShield : 0;
+          rig.controller.setCombatFeedback(hpRatio, shieldRatio);
+        }
         rig.update(dt);
       }
     },
     dispose() {
+      if (unsubDamage) {
+        unsubDamage();
+        unsubDamage = null;
+      }
       for (const rig of rigs.values()) {
+        rig.root.parent?.remove(rig.root);
         rig.dispose();
       }
       rigs.clear();
