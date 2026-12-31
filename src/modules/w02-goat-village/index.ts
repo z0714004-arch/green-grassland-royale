@@ -1,67 +1,105 @@
-import * as THREE from 'three';
 import {
-  GOAT_VILLAGE_SITES,
-  POI_BY_ID,
   type IGameModule,
   type IWorldContext,
 } from '@contracts/index';
-import { getStylizedMaterial } from '@core/index';
+import { buildCentralPlazaAndClockTower } from './centralPlaza';
+import { buildPerimeterAndMainGate } from './perimeterGate';
+import { buildAllSheepHouses } from './sheepHouses';
+import { buildSchoolAndWarehouse } from './sheepSchool';
+import { buildSlowyLab } from './slowyLab';
+import {
+  createVillageBuildContext,
+  type DoorwayAudit,
+  type VillageBuildContext,
+  type VillageStats,
+} from './villageBuilderUtils';
+import { buildVillagePropsAndAnchors } from './villageProps';
+
+export interface GoatVillageAuditMetadata {
+  readonly doorwayAudits: readonly DoorwayAudit[];
+  readonly stats: Readonly<VillageStats>;
+  readonly siteKeys: readonly string[];
+  readonly destructibleCount: number;
+}
 
 /**
- * WINDOW 02 — Goat Village (羊村) Full 3D Architecture
+ * WINDOW 02 — Goat Village (羊村) Full 3D Architecture & Props
  * Exclusive write zone: src/modules/w02-goat-village/**
  */
 export function createW02GoatVillageModule(): IGameModule {
+  let vctx: VillageBuildContext | null = null;
+  let localElapsed = 0;
+
   return {
     windowId: 'w02',
     name: 'Goat Village Architecture',
+
     init(ctx: IWorldContext) {
-      const group = new THREE.Group();
-      group.name = 'w02-goat-village-root';
+      localElapsed = 0;
+      vctx = createVillageBuildContext(ctx);
 
-      // Baseline Goat Village iconic gate placeholder so spawn area is immediately recognizable
-      const gate = GOAT_VILLAGE_SITES.mainGate;
-      const pillarMat = getStylizedMaterial('w02-gate-pillar', { color: 0xe2e8f0, roughness: 0.6 });
-      const archMat = getStylizedMaterial('w02-gate-arch', { color: 0x38bdf8, roughness: 0.45 });
+      // M1: Perimeter Electric Wall, Iconic Main Gate & 4 Corner Watchtowers
+      buildPerimeterAndMainGate(vctx);
+      // M2: Central Cobblestone Plaza, Golden Sheep Founder Fountain & Clock Tower
+      buildCentralPlazaAndClockTower(vctx);
+      // M2: Slowy's High-Tech Dome Laboratory & Attached Residential Wing
+      buildSlowyLab(vctx);
+      // M3: 2-Story Sheep School & Windmill Grain Warehouse
+      buildSchoolAndWarehouse(vctx);
+      // M4: 5 Named Enterable Sheep Cottages (Weslie, Tibbie, Paddi, Sparky, Jonie)
+      buildAllSheepHouses(vctx);
+      // M5: Street Lanterns, Destructible Cover, 28 Loot Anchors, 3 Ziplines & 2 Launch Pads
+      buildVillagePropsAndAnchors(vctx);
 
-      const leftPillar = new THREE.Mesh(new THREE.BoxGeometry(2.2, 10, 2.2), pillarMat);
-      leftPillar.position.set(gate.x, gate.y + 5, gate.z - 6);
-      leftPillar.castShadow = true;
-      group.add(leftPillar);
+      // Expose structured audit metadata on root.userData for integration/QA & automated verification
+      const audit: GoatVillageAuditMetadata = {
+        doorwayAudits: vctx.doorwayAudits,
+        stats: { ...vctx.stats },
+        siteKeys: [...vctx.siteGroups.keys()],
+        destructibleCount: vctx.destructibles.length,
+      };
+      vctx.root.userData.w02Audit = audit;
 
-      const rightPillar = new THREE.Mesh(new THREE.BoxGeometry(2.2, 10, 2.2), pillarMat);
-      rightPillar.position.set(gate.x, gate.y + 5, gate.z + 6);
-      rightPillar.castShadow = true;
-      group.add(rightPillar);
+      // Run 1 initial animation step at t=0 so InstancedMesh droplets/rotors are positioned immediately
+      for (let i = 0; i < vctx.animatables.length; i++) {
+        vctx.animatables[i]!(0, 0);
+      }
 
-      const topArch = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.2, 15.5), archMat);
-      topArch.position.set(gate.x, gate.y + 10.6, gate.z);
-      topArch.castShadow = true;
-      group.add(topArch);
-
-      // Baseline plaza pad
-      const plaza = GOAT_VILLAGE_SITES.centralPlaza;
-      const plazaMesh = new THREE.Mesh(
-        new THREE.CylinderGeometry(14, 14.5, 0.35, 24),
-        getStylizedMaterial('w02-plaza-stone', { color: 0xfef3c7, roughness: 0.85 }),
-      );
-      plazaMesh.position.set(plaza.x, plaza.y + 0.15, plaza.z);
-      plazaMesh.receiveShadow = true;
-      group.add(plazaMesh);
-
-      ctx.scene.add(group);
-
-      // Register baseline loot anchor in Goat Village
-      ctx.lootAnchors.push({
-        id: 'w02-plaza-chest-01',
-        position: { x: plaza.x, y: plaza.y + 0.6, z: plaza.z },
-        tier: 'chest',
-        poiId: POI_BY_ID.goat_village.id,
-        ownerWindow: 'w02',
-      });
+      ctx.scene.add(vctx.root);
     },
-    update(_ctx: IWorldContext, _dt: number) {
-      // W02 Codex agent will animate windmill blades, electric gate pulse, clock tower, etc.
+
+    update(ctx: IWorldContext, dt: number) {
+      if (!vctx) return;
+      const safeDt = Math.max(0, Math.min(dt, 0.25));
+      localElapsed += safeDt;
+
+      // 1. Update animated landmarks (windmill, radar dish, electric fence, fountain, clock hands, glow)
+      const anims = vctx.animatables;
+      for (let i = 0; i < anims.length; i++) {
+        anims[i]!(localElapsed, safeDt);
+      }
+
+      // 2. Sync destructible props with CollisionRegistry (hide destroyed props automatically)
+      const destructibles = vctx.destructibles;
+      for (let i = 0; i < destructibles.length; i++) {
+        const item = destructibles[i]!;
+        if (item.destroyed) continue;
+        if (!ctx.collisions.get(item.colliderId)) {
+          item.destroyed = true;
+          item.object.visible = false;
+        }
+      }
+    },
+
+    dispose() {
+      if (!vctx) return;
+      const current = vctx;
+      vctx = null;
+
+      current.ctx.scene.remove(current.root);
+      for (let i = 0; i < current.colliderIds.length; i++) {
+        current.ctx.collisions.unregister(current.colliderIds[i]!);
+      }
     },
   };
 }
